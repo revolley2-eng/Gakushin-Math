@@ -60,6 +60,7 @@ table.stat th:first-child,table.stat td:first-child{text-align:left}
 .ex li{margin:2px 0}
 .res,.ans,.aibox{scroll-margin-top:150px}
 .b-flip{background:#fff;color:var(--sub);box-shadow:0 0 0 1.5px var(--line) inset;font-size:14px!important}
+.regen{border:1.5px solid #f2d3a8;background:#fff8ee;color:var(--sim);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
 .skip{border:0;background:none;color:var(--sub);font-size:13px;font-weight:700;padding:2px 0}
 .ans .a{font-size:17px;font-weight:700;color:var(--pri);background:#eef5fc;border-radius:10px;padding:8px 12px}
 .ans .e{font-size:14.5px;color:#374151;margin-top:8px}
@@ -180,7 +181,7 @@ function G(o){
         for(let i=0;i<=n;i++){const x=sg*(0.01+ext*Math.pow(i/n,1.8));const y=it.k/x;if(y<y0-1||y>y1+1){flush();continue}seg.push(X(x)+','+Y(y))}flush();
         s+=`<path d="${d}" fill="none" stroke="#222" stroke-width="1.6"/>`;});
       if(it.lab){const lx=it.lx||x1*0.86,ly=it.k/lx;lab.push(`<text x="${X(lx)}" y="${+Y(ly)+(it.k>0?-6:16)}">${it.lab}</text>`)}}
-    if(it.t==='line'){const a=it.x0??x0,b=it.x1??x1;s+=`<line x1="${X(a)}" y1="${Y(it.m*a+it.b)}" x2="${X(b)}" y2="${Y(it.m*b+it.b)}" stroke="#222" stroke-width="1.6"/>`;if(it.lab)lab.push(`<text x="${+X(b)+3}" y="${+Y(it.m*b+it.b)-4}">${it.lab}</text>`)}
+    if(it.t==='line'){let a=it.x0??x0,b=it.x1??x1;if(it.m){const p1=(y0+(y1-y0)*.04-it.b)/it.m,p2=(y1-(y1-y0)*.06-it.b)/it.m;a=Math.max(a,Math.min(p1,p2));b=Math.min(b,Math.max(p1,p2))}s+=`<line x1="${X(a)}" y1="${Y(it.m*a+it.b)}" x2="${X(b)}" y2="${Y(it.m*b+it.b)}" stroke="#222" stroke-width="1.6"/>`;if(it.lab)lab.push(`<text x="${+X(b)+3}" y="${+Y(it.m*b+it.b)-4}">${it.lab}</text>`)}
     if(it.t==='seg')s+=`<line x1="${X(it.x1)}" y1="${Y(it.y1)}" x2="${X(it.x2)}" y2="${Y(it.y2)}" stroke="#222" stroke-width="${it.w||1.2}" ${it.dash?'stroke-dasharray="4 3"':''}/>`;
     if(it.t==='pt'){s+=`<circle cx="${X(it.x)}" cy="${Y(it.y)}" r="3" fill="#222"/>`;if(it.lab)lab.push(`<text x="${+X(it.x)+(it.dx??5)}" y="${+Y(it.y)+(it.dy??-5)}" font-family="sans-serif" font-size="13">${it.lab}</text>`)}
   });
@@ -195,7 +196,8 @@ const GR=(()=>{
 const KN={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'十二':12,'二十':20};
 function norm(s){
   s=String(s||'');
-  s=s.replace(/²/g,'^2').replace(/³/g,'^3');
+  const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>SUP[c]).join(''));
   s=s.normalize('NFKC');
   s=s.replace(/[−‐‑–—ｰ－]/g,'-').replace(/(^|[0-9a-zA-Z)\s=<>≤≥(])ー/g,'$1-');
   s=s.replace(/[×✕✖⋅·]/g,'*').replace(/÷/g,'/');
@@ -754,6 +756,243 @@ Q.push(
 答：生徒の人数 35人`,e:`4人で座る机は$x-3$台。$3x+2=4x-12+3$、$-x=-11$、$x=11$。生徒は$3×11+2=35$人。4人×8台＋3人＝35人で問題にあっている。`}}
 );
 
+/* ---------- random generators for 類題 ---------- */
+const GEN={};
+(()=>{
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pk=a=>a[Math.floor(Math.random()*a.length)];
+const nz=(a,b)=>{let v;do{v=ri(a,b)}while(v===0);return v};
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const KN='アイウエオカキク';
+const N=n=>n<0?'-'+(-n):String(n);           // number
+const PN=n=>n<0?'('+n+')':String(n);          // parenthesize negative
+// fraction markup
+function F(n,d){if(d<0){n=-n;d=-d}const g=gcd(n,d);n/=g;d/=g;if(d===1)return String(n);return(n<0?'-':'')+'['+Math.abs(n)+'/'+d+']'}
+// coefficient before variable
+function C(n,d,v){d=d||1;const f=F(n,d);if(f==='1')return v;if(f==='-1')return'-'+v;return f+v}
+// signed term
+function T(k,v,first){if(k===0)return'';const a=Math.abs(k);const s=(a===1&&v?'':String(a))+v;return first?(k<0?'-':'')+s:(k<0?'-':'+')+s}
+function L(...ts){let s='';ts.forEach(([k,v])=>{if(k)s+=T(k,v,s==='')});return s||'0'}
+// (px+q)/r reduced
+function LF(p,q,r,v){v=v||'x';if(r<0){p=-p;q=-q;r=-r}const g=gcd(gcd(p,q),r);p/=g;q/=g;r/=g;const num=L([p,v],[q,'']);return r===1?num:'['+num+'/'+r+']'}
+const kana=(arr)=>arr.map((x,i)=>KN[i]+'　'+x).join('\n');
+const kset=(idx)=>idx.length?idx.map(i=>KN[i]).join('、'):'';
+const loop=(f)=>{for(let i=0;i<500;i++){const r=f();if(r)return r}throw 'gen fail'};
+const nm=()=>pk([['Aさん','Bさん'],['太郎さん','花子さん'],['兄','弟'],['姉','妹']]);
+
+/* ===== 問題1 ===== */
+const addsub=()=>{const a=ri(2,19),b=ri(2,19),plus=Math.random()<.5;const v=plus?-a+b:-a-b;
+  return{t:`$-${a}${plus?'+':'-'}${b}$ を計算せよ。`,a:`$${v}$`,e:plus?`異符号の2数の和は、絶対値の大きい方の符号をつけて、絶対値の差を計算する。$-${a}+${b}=${v}$`:`同符号の2数の和は、絶対値の和に共通の符号をつける。$-${a}-${b}=-(${a}+${b})=${v}$`}};
+['R1-1-(1)','R2-1-(1)','R3-1-(1)','R4-1-(1)','R5-1-(1)'].forEach(k=>GEN[k]=addsub);
+GEN['R1-1-(2)']=()=>{const a=ri(2,5),b=ri(2,6),c=ri(2,9),v=-a*a+b*c;return{t:`$-${a}^2-${b}×(-${c})$ を計算せよ。`,a:`$${v}$`,e:`指数を先に計算する。$-${a}^2=-${a*a}$ に注意（$(-${a})^2$ とはちがう）。$-${a*a}-${b}×(-${c})=-${a*a}+${b*c}=${v}$`}};
+GEN['R2-1-(2)']=()=>{const a=ri(2,4),b=ri(2,3),v=-a*a+b**3;return{t:`$-${a}^2-(-${b})^3$ を計算せよ。`,a:`$${v}$`,e:`$-${a}^2=-${a*a}$、$(-${b})^3=-${b**3}$。$-${a*a}-(-${b**3})=-${a*a}+${b**3}=${v}$`}};
+GEN['R3-1-(2)']=()=>{const p=ri(2,12),a=ri(2,4),c=ri(2,4),v=p-a*a*c;return{t:`$${p}-${a}^2×${c}$ を計算せよ。`,a:`$${v}$`,e:`指数 → かけ算 → ひき算の順。$${p}-${a*a}×${c}=${p}-${a*a*c}=${v}$`}};
+GEN['R4-1-(2)']=()=>{const a=ri(2,4),k=ri(1,6),p=ri(2,12),q=k*a*a,v=p-k;return{t:`$${p}-${q}÷${a}^2$ を計算せよ。`,a:`$${v}$`,e:`指数 → わり算 → ひき算の順。$${p}-${q}÷${a*a}=${p}-${k}=${v}$`}};
+GEN['R5-1-(2)']=()=>{const a=ri(2,3);let p;do{p=ri(1,9)}while(p===a*a);const c=ri(2,4),v=(p-a*a)*c;return{t:`$(${p}-${a}^2)×${c}$ を計算せよ。`,a:`$${v}$`,e:`かっこの中を先に。$(${p}-${a*a})×${c}=${PN(p-a*a)}×${c}=${v}$`}};
+GEN['R1-1-(3)']=()=>loop(()=>{const c=ri(2,5),a=ri(2,9),d=nz(-9,9);if(a===c)return;const num=`${C(a,1,'x')}${T(d,'')}`;
+  return{t:`$x-[${num}/${c}]$ を計算せよ。`,a:`$${LF(c-a,-d,c)}$`,e:`通分して分子をかっこでくくる。$[${c}x/${c}]-[${num}/${c}]=[${c}x-(${num})/${c}]=${LF(c-a,-d,c)}$`}});
+GEN['R2-1-(3)']=()=>loop(()=>{const p=ri(1,9),a=ri(2,9),b=ri(1,9);if(a===b)return;return{t:`$${p}+${a}x-${C(b,1,'x')}$ を計算せよ。`,a:`$${L([a-b,'x'],[p,''])}$`,e:`同類項（$x$の項）をまとめる。$${a}x-${C(b,1,'x')}=${C(a-b,1,'x')}$`}});
+GEN['R3-1-(3)']=()=>loop(()=>{const p=ri(2,4),q=ri(2,5),r=ri(1,9),s=ri(2,5),t=nz(-9,9);const k=p*q-s,c=-p*r-s*t;if(!k)return;
+  return{t:`$${p}(${q}a-${r})-${s}(a${T(t,'')})$ を計算せよ。`,a:`$${L([k,'a'],[c,''])}$`,e:`分配法則でかっこをはずす。$${q*p}a-${p*r}${T(-s,'a')}${T(-s*t,'')}=${L([k,'a'],[c,''])}$`}});
+GEN['R4-1-(3)']=()=>{const p=ri(1,6),q=ri(1,9),s=ri(1,4),r=nz(-9,9);const inner=`${C(s,1,'a')}${T(r,'')}`;
+  return{t:`$${C(-p,1,'a')}+${q}-(${inner})$ を計算せよ。`,a:`$${L([-p-s,'a'],[q-r,''])}$`,e:`$-($ $)$ をはずすと中の符号が変わる。$${C(-p,1,'a')}+${q}${T(-s,'a')}${T(-r,'')}=${L([-p-s,'a'],[q-r,''])}$`}};
+GEN['R5-1-(3)']=()=>{const r=ri(2,5),k=ri(1,3),p=ri(1,5),q=ri(1,9),s=r*k;
+  return{t:`$[${C(p,1,'x')}-${q}/${r}]×(-${s})$ を計算せよ。`,a:`$${L([-k*p,'x'],[k*q,''])}$`,e:`先に約分する。$(${C(p,1,'x')}-${q})×(-${k})=${L([-k*p,'x'],[k*q,''])}$`}};
+GEN['R1-1-(4)']=GEN['R5-1-(4)']=()=>{const k=ri(1,6),c=ri(1,12),v=c-k*k;return{t:`$a=-${k}$ のとき、$${c}-a^2$ の値を求めよ。`,a:`$${v}$`,e:`負の数は（ ）をつけて代入する。$${c}-(-${k})^2=${c}-${k*k}=${v}$`}};
+GEN['R4-1-(4)']=()=>{const k=ri(1,7),c=ri(1,12),v=c+k*k;return{t:`$a=-${k}$ のとき、$${c}+a^2$ の値を求めよ。`,a:`$${v}$`,e:`$${c}+(-${k})^2=${c}+${k*k}=${v}$`}};
+GEN['R3-1-(4)']=()=>{const k=ri(1,6),c=ri(1,12),m=ri(2,5),v=c+m*k;return{t:`$a=-${k}$ のとき、$${c}-${m}a$ の値を求めよ。`,a:`$${v}$`,e:`$${c}-${m}×(-${k})=${c}+${m*k}=${v}$`}};
+GEN['R2-1-(4)']=()=>{const x=2*nz(-4,4),y=nz(-6,6),v=x/2-y;return{t:`$x=${x}$、$y=${y}$ のとき、$0.5x-y$ の値を求めよ。`,a:`$${v}$`,e:`$0.5×${PN(x)}-${PN(y)}=${x/2}${T(-y,'')}=${v}$`}};
+GEN['R1-1-(5)']=()=>loop(()=>{const x0=nz(-6,6),p=ri(2,6),q=ri(2,4),r=ri(1,3),s=ri(1,9);const k=p-q*r;if(!k)return;const t=k*x0+q*s;
+  return{t:`1次方程式 $${p}x-${q}(${C(r,1,'x')}-${s})=${t}$ を解け。`,a:`$x=${x0}$`,e:`かっこをはずす。$${p}x${T(-q*r,'x')}+${q*s}=${t}$、$${C(k,1,'x')}=${t-q*s}$、$x=${x0}$`}});
+GEN['R2-1-(5)']=()=>loop(()=>{const a=ri(1,9),b=ri(1,9),c=ri(1,9),d=ri(1,9);if(a===d)return;return{t:`1次方程式 $-${a}+${b}x=-${c}x-${d}$ を解け。`,a:`$x=${F(a-d,b+c)}$`,e:`$x$の項を左辺、数の項を右辺に移項する。$${b}x+${c}x=-${d}+${a}$、$${b+c}x=${a-d}$、$x=${F(a-d,b+c)}$`}});
+GEN['R3-1-(5)']=()=>loop(()=>{const p=ri(1,9),r=ri(1,9);if(p===r)return;const x0=nz(-5,5)*10,s=ri(1,9);const q=(r*(x0-s)-p*x0)/10;if(!Number.isInteger(q)||!q||Math.abs(q)>30)return;
+  return{t:`1次方程式 $0.${p}x${T(q,'')}=0.${r}(x-${s})$ を解け。`,a:`$x=${x0}$`,e:`両辺を10倍して小数をなくす。$${C(p,1,'x')}${T(10*q,'')}=${r}(x-${s})$、$${C(p,1,'x')}${T(10*q,'')}=${C(r,1,'x')}${T(-r*s,'')}$、$${C(p-r,1,'x')}=${-r*s-10*q}$、$x=${x0}$`}});
+GEN['R4-1-(5)']=()=>loop(()=>{const b=pk([2,3,4,5,6]),e=pk([2,3,4,5,6]),a=ri(1,7),d=ri(1,7);if(gcd(a,b)!==1||gcd(d,e)!==1||a*e===d*b)return;const l=b*e/gcd(b,e);const x0=nz(-3,3)*l,f=ri(1,9);const c=(d/e-a/b)*x0-f;if(!Number.isInteger(c)||!c||Math.abs(c)>20)return;
+  return{t:`1次方程式 $${C(a,b,'x')}${T(c,'')}=${C(d,e,'x')}-${f}$ を解け。`,a:`$x=${x0}$`,e:`両辺に${l}をかけて分母をはらう。$${C(a*l/b,1,'x')}${T(c*l,'')}=${C(d*l/e,1,'x')}-${f*l}$、$${C(a*l/b-d*l/e,1,'x')}=${-f*l-c*l}$、$x=${x0}$`}});
+GEN['R5-1-(5)']=()=>loop(()=>{const x0=nz(-5,5),a=ri(1,6),c=ri(1,6),b=ri(1,9);const d=c*x0+a*x0-b;if(!d)return;
+  return{t:`1次方程式 $${C(-a,1,'x')}+${b}=${C(c,1,'x')}${T(-d,'')}$ を解け。`,a:`$x=${x0}$`,e:`$${C(-a,1,'x')}${T(-c,'x')}=${N(-d)}-${b}$、$${C(-a-c,1,'x')}=${-d-b}$、$x=${x0}$`}});
+
+/* ===== 問題2 ===== */
+GEN['R1-2-(1)']=()=>loop(()=>{const sa=pk([1,-1]),sb=pk([1,-1]);
+  const pool=[['a+b',(a,b)=>a+b],['a-b',(a,b)=>a-b],['b-a',(a,b)=>b-a],['a×b',(a,b)=>a*b],['a÷b',(a,b)=>a/b],['a^2+b^2',(a,b)=>a*a+b*b],['a^2-b^2',(a,b)=>a*a-b*b],['a^2×b',(a,b)=>a*a*b],['-a×b',(a,b)=>-a*b]];
+  const ch=shuf(pool).slice(0,5);const und=[];
+  ch.forEach(([s,f],i)=>{const sg=new Set();[1,2,3].forEach(m=>[1,2,3].forEach(n=>sg.add(Math.sign(f(sa*m,sb*n)))));if(sg.size>1)und.push(i)});
+  if(!und.length||und.length>3)return;
+  return{t:`$a${sa>0?'>':'<'}0$、$b${sb>0?'>':'<'}0$ のとき、次のア～オの中で、計算の結果がいつも正の数になるか負の数になるか決まらないものをすべて選び、記号で答えよ。\n${ch.map(([s],i)=>KN[i]+'　$'+s+'$').join('　　')}`,a:`${kset(und)}（完全正答）`,e:`$a$、$b$にいろいろな数をあてはめて調べる。${ch.map(([s,f],i)=>und.includes(i)?`${KN[i]}は$a$と$b$の絶対値の大小で変わる`:`${KN[i]}はいつも${f(sa*2,sb*3)>0?'正':'負'}`).join('。')}`}});
+GEN['R1-2-(2)']=()=>{const s=new Set();while(s.size<3)s.add(nz(-12,12));const a=[...s];const so=a.slice().sort((x,y)=>x-y);return{t:`次の3つの数の大小を、不等号を使って表せ。\n$${a.join('$、$')}$`,a:`$${so.join('<')}$`,e:`小さい順に並べて不等号でつなぐ。負の数は絶対値が大きいほど小さい。（$${so.slice().reverse().join('>')}$ も正解）`}};
+const factor=()=>loop(()=>{const e=[ri(0,4),ri(0,3),ri(0,2),ri(0,1)],P=[2,3,5,7];let n=1;e.forEach((k,i)=>n*=P[i]**k);const cnt=e.reduce((s,k)=>s+k,0);if(n<40||n>700||cnt<3||e.filter(k=>k).length<2)return;
+  const s=e.map((k,i)=>k?(k>1?P[i]+'^'+k:String(P[i])):'').filter(Boolean).join('×');
+  const steps=[];let m=n;P.forEach(p=>{while(m%p===0){steps.push(p);m/=p}});
+  return{t:`${n}を素因数分解せよ。`,a:`$${s}$`,e:`小さい素数から順にわっていく。$${n}=${steps.join('×')}=${s}$`}});
+['R1-2-(3)','R2-2-(2)','R3-2-(2)','R4-2-(3)'].forEach(k=>GEN[k]=factor);
+GEN['R1-2-(4)']=()=>{const n=pk([200,300,400,500,600,700,800]),w=pk(['欠席した','自転車で通学している','運動部に入っている','めがねをかけている']);return{t:`全校生徒${n}人のうち$x$%の生徒が${w}とき、その人数を$x$を使って表せ。`,a:`$${n/100}x$ 人`,e:`$x$%は$[x/100]$。$${n}×[x/100]=${n/100}x$（人）`}};
+GEN['R1-2-(5)']=()=>{const k=ri(3,8),m=ri(1,k-1),sh=Math.random()<.5,it=pk([['お菓子','個'],['鉛筆','本'],['カード','枚'],['あめ','個']]);
+  return{t:`次の数量の関係を等式で表せ。\n「$x$${it[1]}の${it[0]}を、$a$人に1人${k}${it[1]}ずつ配ると${m}${it[1]}${sh?'足りない':'余る'}」`,a:`$x=${k}a${sh?'-':'+'}${m}$`,e:`${k}${it[1]}ずつ配るのに必要な数は$${k}a$。それより${m}${it[1]}${sh?'少ない':'多い'}から $x=${k}a${sh?'-':'+'}${m}$`}};
+const ratio=(L,R)=>{const g=gcd(L,R);return[L/g,R/g]};
+GEN['R1-2-(6)']=()=>loop(()=>{const x0=ri(1,9),p=ri(1,4),q=nz(-5,5),r=ri(1,4),s=nz(-5,5);const A=p*x0+q,B=r*x0+s;if(A<=0||B<=0||A===B)return;const[m,n]=ratio(A,B);if(m>9||n>9||(p===r&&q===s))return;
+  if(p*n===r*m)return;
+  return{t:`比例式 $(${C(p,1,'x')}${T(q,'')}):(${C(r,1,'x')}${T(s,'')})=${m}:${n}$ を解け。`,a:`$x=${x0}$`,e:`$a:b=c:d$ ならば $ad=bc$。$${n}(${C(p,1,'x')}${T(q,'')})=${m}(${C(r,1,'x')}${T(s,'')})$、$${C(n*p,1,'x')}${T(n*q,'')}=${C(m*r,1,'x')}${T(m*s,'')}$、$${C(n*p-m*r,1,'x')}=${m*s-n*q}$、$x=${x0}$`}});
+GEN['R2-2-(6)']=()=>loop(()=>{const x0=ri(2,12),a=ri(2,9),c=ri(a+1,15);const b=x0*(c-a)/a;if(!Number.isInteger(b)||b<1||b>12)return;
+  return{t:`比例式 $x:${a}=(x+${b}):${c}$ を解け。`,a:`$x=${x0}$`,e:`$${c}x=${a}(x+${b})$、$${c}x=${a}x+${a*b}$、$${c-a}x=${a*b}$、$x=${x0}$`}});
+GEN['R3-2-(5)']=()=>loop(()=>{const n=ri(2,7),m=ri(1,n-1);if(gcd(m,n)!==1)return;const t=ri(1,4),p=(n-m)*t,x0=n*t;const minus=Math.random()<.5;
+  if(minus)return{t:`比例式 $(x-${p}):x=${m}:${n}$ を解け。`,a:`$x=${x0}$`,e:`$${n}(x-${p})=${m}x$、$${n}x-${n*p}=${C(m,1,'x')}$、$${C(n-m,1,'x')}=${n*p}$、$x=${x0}$`};
+  const x1=m*t;return{t:`比例式 $(x+${p}):x=${n}:${m}$ を解け。`,a:`$x=${x1}$`,e:`$${m}(x+${p})=${n}x$、$${C(m,1,'x')}+${m*p}=${n}x$、$${C(m-n,1,'x')}=${-m*p}$、$x=${x1}$`}});
+GEN['R4-2-(5)']=()=>loop(()=>{const a=ri(1,6),b=ri(1,4),c=ri(1,6),d=ri(1,4),e=nz(-8,8);const den=b*c-a*d;if(!den)return;const x0=a*e/den;if(!Number.isInteger(x0)||x0<1||x0>12||d*x0+e<=0)return;
+  return{t:`比例式 $${a}:${C(b,1,'x')}=${c}:(${C(d,1,'x')}${T(e,'')})$ を解け。`,a:`$x=${x0}$`,e:`$${a}(${C(d,1,'x')}${T(e,'')})=${C(b,1,'x')}×${c}$、$${C(a*d,1,'x')}${T(a*e,'')}=${b*c}x$、$${C(a*d-b*c,1,'x')}=${-a*e}$、$x=${x0}$`}});
+GEN['R5-2-(3)']=()=>loop(()=>{const p=ri(1,9),q=ri(2,6),r=ri(1,5),s=ri(2,9);const den=q*r-s;if(den<=0)return;const x0=s*p/den;if(!Number.isInteger(x0)||x0>15)return;
+  return{t:`比例式 $(x+${p}):${q}=${C(r,1,'x')}:${s}$ を解け。`,a:`$x=${x0}$`,e:`$${s}(x+${p})=${q}×${C(r,1,'x')}$、$${s}x+${s*p}=${q*r}x$、$${C(s-q*r,1,'x')}=${-s*p}$、$x=${x0}$`}});
+GEN['R2-2-(1)']=()=>{const S=pk([['自然数',[1,0,1,0]],['整数',[1,1,1,0]],['正の数',[1,0,1,1]]]);const ops=['＋','－','×','÷'],ce={自然数:['','1−2=−1 のように負の数になる','','1÷2=[1/2] のように分数になる'],整数:['','','','1÷3=[1/3] のように分数になる'],正の数:['','1−3=−2 のように負の数になる','','']};
+  const idx=S[1].map((v,i)=>v?i:-1).filter(i=>i>=0);
+  return{t:`次のア～エのうち、常に成り立つものをすべて選び、記号で答えよ。\n${ops.map((o,i)=>`${KN[i]}　(${S[0]})${o}(${S[0]})＝(${S[0]})`).join('\n')}`,a:`${kset(idx)}（完全正答）`,e:`${ops.map((o,i)=>S[1][i]?'':`${KN[i]}：$${ce[S[0]][i]}$`).filter(Boolean).join('。')}${S[0]==='整数'?'。わる数が0のときも計算できない':''}`}};
+GEN['R2-2-(3)']=()=>{const v=pk([['100gの値段が$x$円の牛肉を$y$g','[xy/100]','1gは$[x/100]$円'],['1mの値段が$x$円のリボンを$y$cm','[xy/100]','1cmは$[x/100]$円'],['1kgの値段が$x$円のお米を$y$g','[xy/1000]','1gは$[x/1000]$円'],['1Lの値段が$x$円のジュースを$y$mL','[xy/1000]','1mLは$[x/1000]$円'],['1個$x$円のパンを$y$個','xy','代金＝単価×個数']]);
+  return{t:`${v[0]}買ったときの代金を、$x$、$y$を使った式で表せ。`,a:`$${v[1]}$ 円`,e:`${v[2]}。（単位をそろえてから考える）`}};
+GEN['R2-2-(4)']=()=>{const a=nz(-5,5),b=nz(-9,9),c=nz(-5,5),d=nz(-9,9);const A=L([a,'x'],[b,'']),B=L([c,'x'],[d,'']);const add=Math.random()<.5;
+  const R=add?L([a+c,'x'],[b+d,'']):L([a-c,'x'],[b-d,'']);
+  return{t:`$(${A})${add?'+':'-'}($□$)=${R}$ の □ にあてはまる式を求めよ。`,a:`$${B}$`,e:add?`□$=(${R})-(${A})=${B}$`:`□$=(${A})-(${R})=${B}$`}};
+GEN['R4-2-(6)']=()=>{const a=nz(-5,5),b=nz(-9,9),c=nz(-5,5),d=nz(-9,9);const E=L([a,'x'],[b,'']),Xs=L([c,'x'],[d,'']);const sub=Math.random()<.5;
+  const R=sub?L([c-a,'x'],[d-b,'']):L([c+a,'x'],[d+b,'']);
+  return{t:sub?`ある式から $${E}$ をひいた差は、$${R}$ になった。ある式を求めよ。`:`ある式に $${E}$ をたした和は、$${R}$ になった。ある式を求めよ。`,a:`$${Xs}$`,e:sub?`ある式をAとすると A$-(${E})=${R}$。A$=(${R})+(${E})=${Xs}$`:`A$+(${E})=${R}$。A$=(${R})-(${E})=${Xs}$`}};
+GEN['R2-2-(5)']=()=>{const p=ri(5,40),q=ri(3,20),K=ri(2,9),r=pk([['進むことはできなかった','<'],['以上進んだ','≧'],['より長く進んだ','>'],['以下だった','≦']]);
+  return{t:`次の数量の関係を不等式で表せ。\n「分速$a$mで${p}分間歩き、その後分速$b$mで${q}分間走ったら、進んだ道のりは${K}km${r[0]}。」`,a:`$${p}a+${q}b${r[1]}${K*1000}$`,e:`(道のり)＝(速さ)×(時間)。単位をmにそろえて ${K}km＝${K*1000}m。「${r[0]}」は「${r[1]}」で表す。`}};
+GEN['R3-2-(4)']=()=>{const k=ri(3,12),it=pk([['お菓子','箱'],['りんご','かご'],['ノート','ふくろ'],['缶づめ','箱']]),M=pk([500,800,1000,1500,2000,3000]),r=pk([['以下','≦'],['以上','≧'],['未満','<'],['より重い','>']]);
+  return{t:`次の数量関係を不等式で表せ。\n「重さ1個$a$gの${it[0]}${k}個を、重さ$b$gの${it[1]}に入れると、重さの合計は${M}g${r[0]}${r[0]==='より重い'?'':'である'}。」`,a:`$${k}a+b${r[1]}${M}$`,e:`(1個の重さ)×(個数)＋(${it[1]}の重さ)。「${r[0]}」は「${r[1]}」。`}};
+GEN['R3-2-(1)']=()=>loop(()=>{const q=pk([2,3,4,5]),p=ri(2*q+1,8*q);if(p%q===0)return;const lo=Math.ceil(-p/q),d=ri(11,79)/10;if(Number.isInteger(d))return;const hi=Math.floor(d);if(Math.abs(lo)===hi)return;const ans=Math.abs(lo)>hi?lo:hi;
+  return{t:`2つの数 $-[${p}/${q}]$ と${d}の間の整数の中で、絶対値が最も大きい整数を求めよ。`,a:`$${ans}$`,e:`$-[${p}/${q}]=${(-p/q).toFixed(2).replace(/0+$/,'')}…$。間の整数は$${lo}$～$${hi}$。絶対値が最も大きいのは$${ans}$。`}});
+GEN['R3-2-(3)']=()=>{const n=pk([500,800,1000,1200,1500,2000,3000]);if(Math.random()<.6)return{t:`${n}円の品物を$a$割引きで買ったときの代金を、$a$を使った式で表せ。`,a:`$${n}(1-[a/10])$ 円（$${n}-${n/10}a$ 円）`,e:`$a$割は$[a/10]$。$a$割引きは$(1-[a/10])$倍。`};
+  return{t:`${n}円の品物を$a$%引きで買ったときの代金を、$a$を使った式で表せ。`,a:`$${n}(1-[a/100])$ 円（$${n}-${n/100}a$ 円）`,e:`$a$%は$[a/100]$。$a$%引きは$(1-[a/100])$倍。`}};
+GEN['R3-2-(6)']=()=>loop(()=>{const d=[0,nz(-6,6),nz(-6,6),nz(-6,6),nz(-6,6)];const c=[];let s=0;d.forEach(x=>{s+=x;c.push(s)});const mx=Math.max(...c),mn=Math.min(...c);if(mx===mn)return;const days=['月','火','水','木','金'];const w=pk(['出席者','図書館の利用者','売れたパン']);
+  return{t:`下の表は、${w}の数が前日より何${w==='売れたパン'?'個':'人'}多いかを正の数・負の数で表したものである。最も多かった日と最も少なかった日との差を求めよ。\n<table class="vt"><tr><th>曜日</th>${days.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>前日との差</th><td>／</td>${d.slice(1).map(x=>`<td>${x>0?'＋'+x:'$'+x+'$'}</td>`).join('')}</tr></table>`,a:`${mx-mn}${w==='売れたパン'?'個':'人'}`,e:`月曜日を0として順にたしていくと、${days.map((x,i)=>x+N(c[i])).join('、')}。最も多いのは${N(mx)}、最も少ないのは${N(mn)}。差は$${mx}-${PN(mn)}=${mx-mn}$`}});
+GEN['R4-2-(1)']=()=>{const k=ri(3,15);return{t:`絶対値が等しい2つの数があり、大きい方の数から小さい方の数をひいた差が${2*k}であるとき、この2数を求めよ。`,a:`$${k}$ と $-${k}$（完全正答）`,e:`2数を$a$、$-a$（$a>0$）とすると $a-(-a)=2a=${2*k}$、$a=${k}$`}};
+GEN['R4-2-(2)']=()=>{const Tt=['負の数に負の数をかけると、その積は正の数になる。','負の数からある自然数をひくと、その差は負の数になる。','正の数を正の数でわると、その商は正の数になる。','正の数に正の数をたすと、その和は正の数になる。','自然数に自然数をかけると、その積は自然数になる。'];
+  const Ff=[['正の数に、ある数を加えると、その和は正の数になる。','$3+(-5)=-2$'],['整数に、ある整数をかけると、その積はもとの整数より大きくなる。','$2×(-3)=-6$'],['自然数をある自然数でわると、その商も自然数となる。','$5÷2=[5/2]$'],['正の数から正の数をひくと、その差は正の数になる。','$2-5=-3$'],['負の数に正の数を加えると、その和は負の数になる。','$-2+5=3$'],['整数を整数でわると、その商は整数になる。','$1÷2=[1/2]$'],['負の数を2乗すると、もとの数より小さくなる。','$(-3)^2=9$']];
+  const t=pk(Tt),fs=shuf(Ff).slice(0,3);const all=shuf([[t,null],...fs]);const ai=all.findIndex(x=>x[1]===null);
+  return{t:`次のア～エのことがらのうち、いつでも正しいといえるものを1つ選び、記号で答えよ。\n${all.map((x,i)=>KN[i]+'　'+x[0]).join('\n')}`,a:KN[ai],e:all.map((x,i)=>x[1]?`${KN[i]}：${x[1]} のような例がある`:'').filter(Boolean).join('。')}};
+GEN['R4-2-(4)']=()=>{const Lm=ri(2,5),k=ri(2,7),it=pk(['リボン','ひも','テープ']);return{t:`次の数量の関係を等式で表せ。\n「${Lm}mの${it}から$a$cmの${it}を${k}本切り取ったときの残りの長さは$b$cmだった。」`,a:`$${100*Lm}-${k}a=b$`,e:`単位をcmにそろえる。${Lm}m＝${100*Lm}cm。切り取った長さは$${k}a$cm。`}};
+GEN['R5-2-(1)']=()=>{const k=ri(2,9),lt=Math.random()<.5;return{t:`絶対値が${k}${lt?'未満':'以下'}である整数の個数を答えよ。`,a:`${lt?2*k-1:2*k+1}個`,e:`$-${lt?k-1:k}$から$${lt?k-1:k}$までの整数（0もふくむ）。${lt?`${k}と$-${k}$はふくまない`:`${k}と$-${k}$もふくむ`}。`}};
+GEN['R5-2-(2)']=()=>{const n=pk([200,250,300,350,400,450,500]),d=ri(3,9);return{t:`${n}ページの本を、1日$a$ページずつ${d}日間読んだときの残りのページ数を、$a$を使った式で表せ。`,a:`$${n}-${d}a$ ページ`,e:`${d}日間で$${d}a$ページ読む。`}};
+GEN['R5-2-(4)']=()=>{const m=ri(3,9),r=ri(1,m-1);return{t:`次の数量の関係を等式で表せ。\n「自然数$a$を${m}でわると、商が$b$であまりが${r}である。」`,a:`$a=${m}b+${r}$`,e:`(わられる数)＝(わる数)×(商)＋(あまり)`}};
+GEN['R5-2-(5)']=()=>loop(()=>{const M=pk([12,18,20,24,30,36,45,60]),n=ri(20,300);const k=M/gcd(n,M);if(k<2||n%M===0)return;
+  return{t:`${n}にできるだけ小さい自然数をかけて、${M}の倍数にしたい。どんな数をかければよいか求めよ。`,a:`${k}`,e:`それぞれ素因数分解して、${M}の素因数のうち${n}に足りないものを探す。足りないのは${k}。`}});
+GEN['R5-2-(6)']=()=>loop(()=>{const sub=['国語','数学','社会','英語','理科'],b=ri(0,4);const d=sub.map((s,i)=>i===b?0:nz(-12,12));const s=d.reduce((x,y)=>x+y,0);if(s%5)return;const A=ri(60,85),base=A-s/5;
+  return{t:`下の表は、ある生徒の5教科のテストの得点を、${sub[b]}を基準にして、それより高い得点を正の数、低い得点を負の数で表したものである。5教科の平均点が${A}点のとき、${sub[b]}の点数を求めよ。\n<table class="vt"><tr><th>教科</th>${sub.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>基準との違い(点)</th>${d.map(x=>`<td>${x>0?'＋'+x:x<0?'$'+x+'$':'0'}</td>`).join('')}</tr></table>`,a:`${base}点`,e:`違いの平均は $[${d.join('+').replace(/\+-/g,'-')}/5]=${s/5}$。${sub[b]}を$x$点とすると $x${T(s/5,'')}=${A}$、$x=${base}$`}});
+
+/* ===== 問題3 ===== */
+GEN['R1-3-(1)']=()=>loop(()=>{const p=ri(1,4),q=ri(1,4);if(p===q||gcd(p,q)!==1)return;const sg=pk([1,-1]);const opts=shuf([sg*p/q,-sg*p/q,sg*q/p,-sg*q/p]);const ai=opts.findIndex(m=>Math.abs(m-sg*p/q)<1e-9);
+  return{t:`次のア～エの中に、$y=${C(sg*p,q,'x')}$ のグラフがある。どのグラフか記号で答えよ。`,g:()=>GS(opts),a:KN[ai],e:`比例定数が${sg>0?'正なので右上がり':'負なので右下がり'}。$x=${q}$ のとき $y=${sg*p}$ だから、点$(${q},${sg*p})$を通るグラフを選ぶ。`}});
+const invf=()=>{const x0=nz(-6,6),y0=nz(-9,9),a=x0*y0;return{t:`$y$は$x$に反比例し、$x=${x0}$のとき、$y=${y0}$である。$y$を$x$の式で表せ。`,a:`$y=${a<0?'-':''}[${Math.abs(a)}/x]$`,e:`比例定数 $a=xy=${PN(x0)}×${PN(y0)}=${a}$`}};
+GEN['R1-3-(2)']=GEN['R4-3-(1)']=invf;
+GEN['R2-3-(1)']=()=>{const x0=nz(-6,6),y0=nz(-9,9);return{t:`$y$は$x$に比例し、$x=${x0}$のとき、$y=${y0}$である。$y$を$x$の式で表せ。`,a:`$y=${C(y0,x0,'x')}$`,e:`$y=ax$に代入して $${y0}=${PN(x0)}a$、$a=${F(y0,x0)}$`}};
+GEN['R2-3-(2)']=()=>loop(()=>{const a=nz(-36,36);const xs=[1,2,3,4,6,8,9,12].filter(v=>a%v===0);if(xs.length<2)return;const[x1,x2]=shuf(xs);
+  return{t:`$y$は$x$に反比例し、$x$と$y$の関係は下の表の通りである。$p$の値を求めよ。\n<table class="vt"><tr><th>$x$</th><td>…</td><td>${x1}</td><td>…</td><td>${x2}</td><td>…</td></tr><tr><th>$y$</th><td>…</td><td>$${a/x1}$</td><td>…</td><td>$p$</td><td>…</td></tr></table>`,a:`$p=${a/x2}$`,e:`反比例では$xy$が一定。$${x1}×${PN(a/x1)}=${a}$ だから $p=${a}÷${x2}=${a/x2}$`}});
+const dom=()=>{if(Math.random()<.5){const r=pk([2,3,4,5,6,8,10]),T=r*ri(5,30);return{t:`${T}Lはいる空の水そうに、1分間に${r}Lの割合で満水になるまで水を入れる。水を入れ始めてから$x$分後にはいっている水の量を$y$Lとするとき、$x$の変域を求めよ。`,a:`$0≦x≦${T/r}$`,e:`$y=${r}x$。入れ始めは$x=0$、満水は$y=${T}$のときで$x=${T/r}$。`}}
+  const v=pk([50,60,70,75,80,90]),T=v*ri(10,40);return{t:`家から${T}m離れた場所まで、分速${v}mで歩く。歩き始めてから$x$分後に歩いた道のりを$y$mとするとき、$x$の変域を求めよ。`,a:`$0≦x≦${T/v}$`,e:`$y=${v}x$。$y=${T}$のとき$x=${T/v}$。`}};
+GEN['R1-3-(3)']=GEN['R2-3-(3)']=dom;
+GEN['R2-3-(4)']=()=>loop(()=>{const k=nz(-12,12);if(Math.abs(k)<2)return;const xs=[1,2,3,4,6].filter(v=>k%v===0);const px=pk(xs)*pk([1,-1]);const on=Math.random()<.6,py=on?k/px:-k/px;
+  const pool=[['$y$は$x$に反比例している。',1],['$y$は$x$に比例している。',0],['グラフは原点を通る。',0],[`グラフは点$(${px},${py})$を通る。`,on?1:0],['$x$の値が2倍、3倍、…になると、$y$の値も2倍、3倍、…になる。',0],['$xy$の値は常に一定である。',1],['$x>0$の範囲で、$x$の値が増加すると$y$の値は減少する。',k>0?1:0],['グラフは双曲線になる。',1]];
+  const ch=shuf(pool).slice(0,5);const ans=ch.map((x,i)=>x[1]?i:-1).filter(i=>i>=0);if(!ans.length||ans.length>4)return;
+  return{t:`$x$と$y$の関係が $y=${k<0?'-':''}[${Math.abs(k)}/x]$ で表される関数について、次のア～オのうち、正しいものをすべて選び、記号で答えよ。\n${ch.map((x,i)=>KN[i]+'　'+x[0]).join('\n')}`,a:`${kset(ans)}（完全正答）`,e:`反比例の関数で、グラフは原点を通らない双曲線。$x$が2倍になると$y$は$[1/2]$倍。比例定数は${k}${k>0?'（正）なので、$x>0$で$x$が増えると$y$は減る':'（負）なので、$x>0$で$x$が増えると$y$も増える'}。`}});
+GEN['R3-3-(1)']=()=>loop(()=>{const Tt=['1辺が$x$cmの正方形の周りの長さを$y$cmとする。','1個$x$円のパンを5個買ったときの代金を$y$円とする。','底辺が$x$cm、高さが4cmの三角形の面積を$y$cm²とする。','ある数$x$の絶対値を$y$とする。','300ページの本を$x$ページ読んだときの残りのページ数を$y$ページとする。','半径$x$cmの円の面積を$y$cm²とする。'];
+  const Ff=[['身長が$x$cmの人の体重を$y$kgとする。','身長が同じでも体重は1つに決まらない'],['絶対値が$x$である数を$y$とする。','絶対値が3の数は3と$-3$があり1つに決まらない'],['周りの長さが$x$cmの長方形の面積を$y$cm²とする。','縦と横の組み合わせで面積が変わる'],['$x$の約数を$y$とする。','6の約数は1、2、3、6と複数ある']];
+  const nt=ri(1,3);const ch=shuf([...shuf(Tt).slice(0,nt).map(x=>[x,null]),...shuf(Ff).slice(0,4-nt)]);
+  return{t:`次のア～エのうち、$y$が$x$の関数であるものをすべて選び、記号で答えよ。\n${ch.map((x,i)=>KN[i]+'　'+x[0]).join('\n')}`,a:`${kset(ch.map((x,i)=>x[1]===null?i:-1).filter(i=>i>=0))}（完全正答）`,e:`$x$を決めると$y$がただ1つに決まるとき、$y$は$x$の関数。${ch.map((x,i)=>x[1]?`${KN[i]}は${x[1]}`:'').filter(Boolean).join('。')}。`}});
+const dirval=()=>{const k=nz(-6,6),x0=nz(-5,5);let x1;do{x1=nz(-12,12)}while(x1===x0);return{t:`$y$は$x$に比例し、$x=${x0}$のとき$y=${k*x0}$である。$x=${x1}$のときの$y$の値を求めよ。`,a:`$y=${k*x1}$`,e:`比例定数は $${k*x0}÷${PN(x0)}=${k}$。$y=${C(k,1,'x')}$ に$x=${x1}$を代入して$y=${k*x1}$`}};
+GEN['R3-3-(2)']=GEN['R5-3-(1)']=dirval;
+GEN['R3-3-(3)']=()=>loop(()=>{const a=nz(-24,24);const xs=[1,2,3,4,6,8,12].filter(v=>a%v===0).slice(0,3);if(xs.length<3)return;const cols=[-xs[1],-xs[0],0,...xs];
+  return{t:`$y$は$x$に反比例し、$x$と$y$の関係は下の表のとおりである。このときの比例定数を求めよ。\n<table class="vt"><tr><th>$x$</th><td>…</td>${cols.map(v=>`<td>$${v}$</td>`).join('')}<td>…</td></tr><tr><th>$y$</th><td>…</td>${cols.map(v=>`<td>${v?'$'+(a/v)+'$':'×'}</td>`).join('')}<td>…</td></tr></table>`,a:`$${a}$`,e:`反比例では$xy$が一定で、それが比例定数。$${xs[0]}×${PN(a/xs[0])}=${a}$`}});
+GEN['R4-3-(2)']=()=>{const k=nz(-5,5),x1=nz(-6,6);let x2;do{x2=nz(-6,6)}while(x2===x1);return{t:`下の表の$x$と$y$の関係において、$y$は$x$に比例することがわかっている。アにあてはまる数を答えよ。\n<table class="vt"><tr><th>$x$</th><td>…</td><td>ア</td><td>…</td><td>${x2}</td><td>…</td></tr><tr><th>$y$</th><td>…</td><td>$${k*x1}$</td><td>…</td><td>$${k*x2}$</td><td>…</td></tr></table>`,a:`$${x1}$`,e:`$y=ax$に$x=${x2}$、$y=${k*x2}$を代入して$a=${k}$。$y=${C(k,1,'x')}$で$y=${k*x1}$のとき$x=${x1}$`}};
+GEN['R4-3-(3)']=()=>loop(()=>{const ax=nz(-5,5),ay=nz(-5,5),dx=nz(-6,6),dy=nz(-6,6);const bx=ax+dx,by=ay+dy;if(Math.abs(bx)>6||Math.abs(by)>6)return;
+  const mv=`${dx>0?'右':'左'}へ${Math.abs(dx)}、${dy>0?'上':'下'}へ${Math.abs(dy)}`;
+  return{t:`右の図で、点A$(${ax},${ay})$から${mv}移動した点Bの座標を答えよ。`,g:()=>G({xr:[-7,7],yr:[-7,7],w:240,grid:1,tx:[-5,5],ty:[-5,5],items:[{t:'pt',x:ax,y:ay,lab:'A',dx:6,dy:-6}]}),a:`B$(${bx},${by})$`,e:`$x$座標：$${ax}${T(dx,'')}=${bx}$、$y$座標：$${ay}${T(dy,'')}=${by}$`}});
+GEN['R4-3-(4)']=()=>loop(()=>{const p=ri(1,4),q=ri(1,4);if(p===q||gcd(p,q)!==1||Math.max(p,q)>4)return;const sg=pk([1,-1]);const m=sg*p/q;
+  const opts=shuf([[sg*p,q],[-sg*p,q],[sg*q,p],[-sg*q,p]]);const ai=opts.findIndex(o=>o[0]===sg*p&&o[1]===q);
+  return{t:`下のグラフを表す式として適切なものを次のア～エの中から選び、記号で答えよ。\n${opts.map((o,i)=>`${KN[i]}　$y=${C(o[0],o[1],'x')}$`).join('　　')}`,g:()=>G({xr:[-6,6],yr:[-6,6],w:220,grid:1,tx:[-4,4],ty:[-4,4],items:[{t:'line',m,b:0,x0:-6,x1:6},{t:'pt',x:q,y:sg*p}]}),a:KN[ai],e:`グラフは原点と点$(${q},${sg*p})$を通る。$${sg*p}=${q}a$、$a=${F(sg*p,q)}$`}});
+GEN['R5-3-(2)']=()=>{const x=nz(-6,6),y=nz(-6,6),k=pk(['x','y','o']);const b=k==='x'?[x,-y]:k==='y'?[-x,y]:[-x,-y];
+  return{t:`点A$(${x},${y})$と${k==='o'?'原点':'$'+k+'$軸'}について対称な点Bの座標を求めよ。`,a:`B$(${b[0]},${b[1]})$`,e:k==='x'?'$x$軸について対称な点は、$x$座標が同じで$y$座標の符号が反対。':k==='y'?'$y$軸について対称な点は、$y$座標が同じで$x$座標の符号が反対。':'原点について対称な点は、$x$座標も$y$座標も符号が反対。'}};
+const walk=()=>loop(()=>{const D=pk([1,2,3,4,5,6]),v1=pk([40,50,60,75,80]),v2=pk([60,75,80,100,120,150,200]);if(v2<=v1||(D*1000)%v1||(D*1000)%v2)return;return{D,v1,v2}});
+GEN['R5-3-(3)①']=()=>{const{D}=walk();return{t:`${D}kmの道のりを分速$x$mで歩いたときにかかった時間を$y$分とする。$y$を$x$の式で表せ。`,a:`$y=[${D*1000}/x]$`,e:`${D}km＝${D*1000}m。(時間)＝(道のり)÷(速さ)`}};
+GEN['R5-3-(3)②']=()=>{const{D,v1,v2}=walk();const M=D*1000;return{t:`${D}kmの道のりを分速$x$mで歩いたときにかかった時間を$y$分とする。$x$の変域が$${v1}≦x≦${v2}$のとき、$y$の変域を求めよ。`,a:`$${M/v2}≦y≦${M/v1}$`,e:`$y=[${M}/x]$。速いほど時間は短い。$x=${v1}$のとき$y=${M/v1}$（最大）、$x=${v2}$のとき$y=${M/v2}$（最小）。`}};
+
+/* ===== 問題4 ===== */
+// R1型：y=k/x (x>0)、Bのx座標はAのm倍
+const r1=()=>loop(()=>{const k=pk([6,8,12,16,18,24,30,36]),m=pk([2,3]);const as=[1,2,3,4,6].filter(a=>k%(m*a)===0);if(!as.length)return;const a=pk(as);return{k,m,a,A:[a,k/a],B:[m*a,k/(m*a)]}});
+const r1lead=(o)=>{const {k,m,A,B}=o,X=B[0]*1.25,Y=A[1]*1.2;return{t:`下の図で、曲線①は、$x$の変域が$x>0$の反比例 $y=[${k}/x]$ のグラフで、2点A、Bは曲線①上の点であり、点Bの$x$座標は点Aの$x$座標の${m}倍である。また、点Aを通り$y$軸に平行な直線と$x$軸との交点をC、点Bを通り$y$軸に平行な直線と$x$軸との交点をDとする。`,
+  g:()=>G({xr:[-X*.08,X],yr:[-Y*.1,Y],w:260,h:240,items:[{t:'hyp',k,pos:1,lab:'①'},{t:'line',m:B[1]/B[0],b:0,x0:0,x1:X*.95},{t:'seg',x1:A[0],y1:A[1],x2:A[0],y2:0},{t:'seg',x1:B[0],y1:B[1],x2:B[0],y2:0},{t:'seg',x1:0,y1:0,x2:A[0],y2:A[1]},{t:'pt',x:A[0],y:A[1],lab:'A',dx:6,dy:-4},{t:'pt',x:B[0],y:B[1],lab:'B',dx:4,dy:-8},{t:'pt',x:A[0],y:0,lab:'C',dx:-4,dy:16},{t:'pt',x:B[0],y:0,lab:'D',dx:-4,dy:16}]})}};
+GEN['R1-4-(1)']=()=>{const o=r1();return{lead:r1lead(o),t:`点Aの$x$座標が${o.a}のとき、点Bの座標を求めよ。`,a:`B$(${o.B[0]},${o.B[1]})$`,e:`Bの$x$座標は$${o.a}×${o.m}=${o.B[0]}$。$y=[${o.k}/${o.B[0]}]=${o.B[1]}$`}};
+GEN['R1-4-(2)']=()=>{const o=r1();return{lead:r1lead(o),t:`点Aの$x$座標が${o.a}のとき、直線OBの式を求めよ。`,a:`$y=${C(o.B[1],o.B[0],'x')}$`,e:`B$(${o.B[0]},${o.B[1]})$。$y=ax$に代入して $${o.B[1]}=${o.B[0]}a$、$a=${F(o.B[1],o.B[0])}$`}};
+GEN['R1-4-(3)']=()=>{const o=r1();return{lead:r1lead(o),t:`△AOCと△BODの面積について、正しく述べているものを、次のア～オから選び、記号で答えよ。\nア　△AOCが△BODよりも常に大きい。\nイ　△AOCが△BODよりも常に小さい。\nウ　△AOCと△BODは常に等しい。\nエ　どちらが大きいかは、2点A、Bの座標によって決まる。\nオ　2つの三角形の面積について、決まった関係はない。`,a:`ウ`,e:`曲線①上の点では$xy=${o.k}$。△AOC$=[1/2]×${o.k}=${F(o.k,2)}$、△BODも同じで常に等しい。`}};
+GEN['R1-4-(4)']=()=>{const o=r1();const {k,m}=o;return{lead:r1lead(o),t:`直線ACと直線OBとの交点をEとし、その$x$座標が${o.a}のとき、△AOEの面積を求めよ。`,a:`$${F(k*(m*m-1),2*m*m)}$`,e:`A$(${o.a},${F(k,o.a)})$、△AOC$=[1/2]×${k}=${F(k,2)}$。B$(${m*o.a},${F(k,m*o.a)})$ だからOBの傾きは$${F(k,m*m*o.a*o.a)}$で、E$(${o.a},${F(k,m*m*o.a)})$。△EOC$=[1/2]×${o.a}×${F(k,m*m*o.a)}=${F(k,2*m*m)}$。△AOE$=${F(k,2)}-${F(k,2*m*m)}=${F(k*(m*m-1),2*m*m)}$`}};
+// R2型：双曲線と原点を通る直線
+const r2=()=>{const k=pk([6,8,12,18,24]);const a=pk([1,2,3,4,6].filter(v=>k%v===0&&v*v<=2*k+8));return{k,a,A:[a,k/a]}};
+const r2lead=(o)=>{const R=Math.max(o.a,o.k/o.a)*1.35;return{t:`下の図で、双曲線①は反比例 $y=[${o.k}/x]$ のグラフである。直線②は原点を通る直線で、曲線①と2点A、Bで交わっている。ただし、点Aの$x$座標は正の数、点Bの$x$座標は負の数である。点Pは点Aを通り$y$軸に平行な直線と、点Bを通り$x$軸に平行な直線との交点である。`,
+  g:()=>G({xr:[-R,R],yr:[-R,R],w:270,items:[{t:'hyp',k:o.k,lab:'①',lx:o.k/(R*.85)},{t:'line',m:o.A[1]/o.A[0],b:0,x0:-R*.9*Math.min(1,o.A[0]/o.A[1]),x1:R*.9*Math.min(1,o.A[0]/o.A[1]),lab:'②'},{t:'seg',x1:o.A[0],y1:o.A[1],x2:o.A[0],y2:-o.A[1]},{t:'seg',x1:-o.A[0],y1:-o.A[1],x2:o.A[0],y2:-o.A[1]},{t:'pt',x:o.A[0],y:o.A[1],lab:'A',dx:6,dy:-4},{t:'pt',x:-o.A[0],y:-o.A[1],lab:'B',dx:-16,dy:-4},{t:'pt',x:o.A[0],y:-o.A[1],lab:'P',dx:6,dy:14}]})}};
+GEN['R2-4-(1)']=()=>{const o=r2();return{lead:r2lead(o),t:`点Aの$x$座標が${o.a}であるとき、点Aの座標を求めよ。`,a:`A$(${o.a},${o.k/o.a})$`,e:`$y=[${o.k}/${o.a}]=${o.k/o.a}$`}};
+GEN['R2-4-(2)']=()=>{const o=r2();const b=o.k/o.a;return{lead:r2lead(o),t:`点Aの$x$座標が${o.a}であるとき、△ABPの面積を求めよ。`,a:`$${2*o.k}$`,e:`A$(${o.a},${b})$。双曲線も直線②も原点について対称なのでB$(${-o.a},${-b})$、P$(${o.a},${-b})$。AP$=${2*b}$、BP$=${2*o.a}$。$[1/2]×${2*o.a}×${2*b}=${2*o.k}$`}};
+GEN['R2-4-(3)']=()=>{const o=r2();const S=2*ri(2,15);return{lead:r2lead(o),t:`曲線①を反比例 $y=[a/x]$（$a>0$）のグラフに変えたところ、△ABPの面積は${S}になった。$a$の値を求めよ。`,a:`$a=${S/2}$`,e:`A$(t,[a/t])$とするとAP$=[2a/t]$、BP$=2t$。△ABP$=[1/2]×2t×[2a/t]=2a$。$2a=${S}$ より $a=${S/2}$`}};
+// R3型
+const r3=()=>loop(()=>{const p=ri(1,4),q=ri(2,8),k=p*q;const r=ri(p+1,Math.min(8,k));if(r===p||k/r<0.6)return;return{p,q,k,r,b:k/r}});
+const r3lead=(o)=>{const R=Math.max(o.r,o.q)*1.3;return{t:`右の図で、反比例のグラフ①は比例のグラフ②と点A$(${o.p},${o.q})$で交わっている。また、グラフ①は比例のグラフ③と2点B、Cで交わっており、点Bの$x$座標は${o.r}である。点Bから$x$軸に引いた垂線と$x$軸との交点をDとする。`,
+  g:()=>G({xr:[-R,R],yr:[-R*.75,R],w:280,items:[{t:'hyp',k:o.k,lab:'①',lx:Math.max(.6,o.p*.55)},{t:'line',m:o.q/o.p,b:0,x0:-R*.7*o.p/o.q,x1:R*.9*o.p/o.q,lab:'②'},{t:'line',m:o.b/o.r,b:0,x0:-R*.95,x1:R*.98,lab:'③'},{t:'seg',x1:o.r,y1:o.b,x2:o.r,y2:0},{t:'pt',x:o.p,y:o.q,lab:'A',dx:6,dy:-6},{t:'pt',x:o.r,y:o.b,lab:'B',dx:2,dy:-10},{t:'pt',x:-o.r,y:-o.b,lab:'C',dx:-6,dy:16},{t:'pt',x:o.r,y:0,lab:'D',dx:-4,dy:16}]})}};
+GEN['R3-4-(1)']=()=>{const o=r3();return{lead:r3lead(o),t:`グラフ②の式を求めよ。`,a:`$y=${C(o.q,o.p,'x')}$`,e:`$y=ax$にA$(${o.p},${o.q})$を代入。$${o.q}=${o.p}a$、$a=${F(o.q,o.p)}$`}};
+GEN['R3-4-(2)']=()=>{const o=r3();return{lead:r3lead(o),t:`点Cの座標を求めよ。`,a:`C$(${-o.r},${F(-o.k,o.r)})$`,e:`①は$y=[${o.k}/x]$（A$(${o.p},${o.q})$より比例定数$${o.p}×${o.q}=${o.k}$）。BとCは原点について対称なので、Cの$x$座標は$${-o.r}$。$y=${F(-o.k,o.r)}$`}};
+GEN['R3-4-(3)']=()=>{const o=r3();const ds=[];for(let x=o.r+1;x<=o.k;x++)if(o.k%x===0)ds.push(x);return{lead:r3lead(o),t:`グラフ①上にある点のうち、$x$座標、$y$座標ともに整数の点は、点Bより右に何個あるか。ただし、点Bは含まないものとする。`,a:`${ds.length}個`,e:`$y=[${o.k}/x]$で、$x>${o.r}$の整数のうち$y$も整数になるのは、$x$が${o.k}の約数のとき。${ds.length?ds.map(x=>`$x=${x}$（$y=${o.k/x}$）`).join('、'):'あてはまる点はない'}。`}};
+GEN['R3-4-(4)']=()=>{const o=r3();const {p,q,k,r}=o;return{lead:r3lead(o),t:`2点A、Bを結ぶとき、四角形AODBの面積を求めよ。`,a:`$${F(k*r+r*r*q-p*k,2*r)}$`,e:`△OAD＋△ABDに分ける。△OAD$=[1/2]×${r}×${q}=${F(r*q,2)}$。△ABDは底辺BD$=${F(k,r)}$、高さ$${r}-${p}=${r-p}$で$[1/2]×${F(k,r)}×${r-p}=${F(k*(r-p),2*r)}$。合計$${F(k*r+r*r*q-p*k,2*r)}$`}};
+// R4型：2人のグラフ
+const r4=()=>loop(()=>{const D=pk([1000,1200,1500,1800,2000,2400]),t1=ri(6,20),t2=ri(t1+2,30);if(D%t1||D%t2||t2>30)return;const s1=D/t1,s2=D/t2;if(s1%5||s2%5)return;return{D,t1,t2,s1,s2,n:pk([['姉','妹'],['兄','弟']]),pl:pk(['図書館','公園','駅','体育館'])}});
+const r4lead=(o)=>{const gy=o.D>=2000?200:100;return{t:`${o.n[0]}と${o.n[1]}が同時に家を出発し、同じ道を通って家から${o.D}m離れた${o.pl}に向かった。下のグラフは2人が家を出発してから$x$分後の家からの道のりを$y$mとして、2人の進んだようすを表したものである。`,
+  g:()=>G({xr:[-o.t2*.05,o.t2+2],yr:[-o.D*.08,o.D*1.15],w:280,h:230,grid:1,gx:1,gy,tx:[...new Set([o.t1,o.t2,Math.round(o.t2/2/5)*5||5])].sort((a,b)=>a-b),ty:[o.D/2,o.D],ux:'x(分)',uy:'y(m)',items:[{t:'seg',x1:0,y1:0,x2:o.t1,y2:o.D,w:2},{t:'seg',x1:0,y1:0,x2:o.t2,y2:o.D,w:2},{t:'pt',x:o.t1,y:o.D,lab:o.n[0],dx:-10,dy:-8},{t:'pt',x:o.t2,y:o.D,lab:o.n[1],dx:-6,dy:-8}]})}};
+GEN['R4-4-(1)']=()=>{const o=r4();return{lead:r4lead(o),t:`${o.n[0]}は${o.n[1]}より何分早く${o.pl}に着いたか求めよ。`,a:`${o.t2-o.t1}分`,e:`${o.n[0]}は${o.t1}分後、${o.n[1]}は${o.t2}分後に着いた。$${o.t2}-${o.t1}=${o.t2-o.t1}$`}};
+GEN['R4-4-(2)']=()=>{const o=r4();const w=Math.random()<.5?0:1;return{lead:r4lead(o),t:`${o.n[w]}の進む速さは、分速何mか求めよ。`,a:`分速${w?o.s2:o.s1}m`,e:`グラフから${o.n[w]}は${w?o.t2:o.t1}分で${o.D}m進む。$${o.D}÷${w?o.t2:o.t1}=${w?o.s2:o.s1}$`}};
+GEN['R4-4-(3)']=()=>loop(()=>{const o=r4();const t=ri(2,o.t1-1),d=o.s1*t;if(d>=o.D)return;return{lead:r4lead(o),t:`${o.n[0]}が家から${d}mの地点にいるとき、2人の進んだ道のりの差を求めよ。`,a:`${d-o.s2*t}m`,e:`${o.n[0]}は分速${o.s1}mなので、${d}mの地点にいるのは$${d}÷${o.s1}=${t}$分後。${o.n[1]}は分速${o.s2}mなので$${o.s2}×${t}=${o.s2*t}$m。差は$${d}-${o.s2*t}=${d-o.s2*t}$(m)`}});
+// R5型
+const r5=()=>{const k=pk([8,12,18,24,32]);const a=pk([2,4,6,8].filter(v=>k%v===0&&k/v<=12&&v<=8));return{k,a,A:[a,-k/a]}};
+const r5lead=(o)=>{const R=Math.max(o.a,o.k/o.a)*1.3;return{t:`下の図で、双曲線①は反比例 $y=-[${o.k}/x]$ のグラフであり、直線②は比例 $y=ax$ のグラフである。2点A、Bはともに双曲線①と直線②の交点であり、点Aの$x$座標は${o.a}である。`,
+  g:()=>G({xr:[-R,R],yr:[-R,R],w:260,items:[{t:'hyp',k:-o.k,lab:'①',lx:o.k/(R*.85)},{t:'line',m:o.A[1]/o.A[0],b:0,x0:-R*.95,x1:R*.95,lab:'②'},{t:'pt',x:o.A[0],y:o.A[1],lab:'A',dx:-4,dy:16},{t:'pt',x:-o.A[0],y:-o.A[1],lab:'B',dx:-4,dy:-8}]})}};
+GEN['R5-4-(1)']=()=>{const o=r5();return{lead:r5lead(o),t:`点Aの座標を求めよ。`,a:`A$(${o.a},${o.A[1]})$`,e:`$y=-[${o.k}/${o.a}]=${o.A[1]}$`}};
+GEN['R5-4-(2)']=()=>{const o=r5();return{lead:r5lead(o),t:`直線②の式を求めよ。`,a:`$y=${C(o.A[1],o.a,'x')}$`,e:`A$(${o.a},${o.A[1]})$を$y=ax$に代入。$${o.A[1]}=${o.a}a$、$a=${F(o.A[1],o.a)}$`}};
+GEN['R5-4-(3)']=()=>{const o=r5();const t=ri(2,8),S=t*o.a;return{lead:r5lead(o),t:`$y$軸上に$y$座標が正の数である点Pをとる。2点PとA、PとBをそれぞれ線分で結んでできる△APBの面積が${S}になるときの点Pの座標を求めよ。`,a:`P$(0,${t})$`,e:`B$(${-o.a},${-o.A[1]})$。Pの$y$座標を$t$とすると、△APO＝△BPO＝$[1/2]×t×${o.a}$。△APB$=${o.a}t=${S}$、$t=${t}$`}};
+
+/* ===== 問題5 ===== */
+GEN['R1-5-(1)']=()=>loop(()=>{const Tp=['三角柱','四角柱','正五角柱','立方体','直方体','三角錐','四角錐','五角錐','正八面体','正十二面体','正二十面体'],Fp=['円柱','円錐','球','半球','正方形','正六角形','円','おうぎ形'];
+  const nt=ri(2,4);const ch=shuf([...shuf(Tp).slice(0,nt).map(x=>[x,1]),...shuf(Fp).slice(0,6-nt).map(x=>[x,0])]);
+  return{t:`次のア～カの図形のうちで多面体であるのはどれか、あてはまるものをすべて選び、記号で答えよ。\n${ch.map((x,i)=>KN[i]+'　'+x[0]).join('　　')}`,a:`${kset(ch.map((x,i)=>x[1]?i:-1).filter(i=>i>=0))}（完全正答）`,e:`平面だけで囲まれた立体が多面体。円柱・円錐・球などは曲面があるので多面体ではない。正方形や円などは平面図形で、立体ではない。`}});
+const ANG=[30,36,40,45,60,72,80,90,100,108,120,135,144,150,160,180,210,225,240,270,300];
+const pi=(n,d)=>{const f=F(n,d);return f==='1'?'π':f+'π'};
+GEN['R1-5-(3)']=()=>{const a=pk(ANG),r=ri(2,15);return{t:`半径${r}cm、弧の長さが$${pi(r*a,180)}$cmのおうぎ形の中心角の大きさを求めよ。`,a:`${a}度`,e:`中心角を$a$°とすると $2π×${r}×[a/360]=${pi(r*a,180)}$。これを解いて $a=${a}$`}};
+GEN['R4-5-(4)']=()=>{const a=pk(ANG),r=ri(2,12);return{t:`半径が${r}cm、中心角が${a}°のおうぎ形の弧の長さを求めよ。ただし、円周率は$π$とする。`,a:`$${pi(r*a,180)}$ cm`,e:`$2π×${r}×[${a}/360]=${pi(r*a,180)}$`}};
+GEN['R5-5-(4)']=()=>{const a=pk(ANG),r=ri(2,12);return{t:`半径${r}cm、中心角${a}°のおうぎ形の面積を求めよ。ただし、円周率は$π$とする。`,a:`$${pi(r*r*a,360)}$ cm²`,e:`$π×${r}^2×[${a}/360]=${pi(r*r*a,360)}$`}};
+GEN['R2-5-(5)']=()=>{const th=pk([20,30,40,45,60,80,90,100,120]),r=ri(3,12),c=180-th;return{t:`円Oの外側の点Pから円Oに2本の接線PA、PBをひく（A、Bは接点）。円Oの半径が${r}cm、∠APB=${th}°のとき、おうぎ形OAB（中心角は∠AOB）の面積を求めよ。ただし、円周率は$π$とする。`,a:`$${pi(r*r*c,360)}$ cm²`,e:`接線は接点を通る半径に垂直だから∠OAP=∠OBP=90°。四角形OAPBの内角の和は360°なので∠AOB$=360°-(${th}°+90°+90°)=${c}°$。$π×${r}^2×[${c}/360]=${pi(r*r*c,360)}$`}};
+GEN['R3-5-(4)']=()=>{const t=ri(20,70),A=90-t;return{t:`∠A=${A}°、∠B=90°、∠ACB=${t}°の直角三角形ABCがある。点Cを回転の中心として、点Aが辺BCの延長線上で点Cより右側にくるように時計回りに回転移動した。何度回転移動したか答えよ。（右の図と同じ配置で考える）`,f:['r3_5_4'],a:`${180-t}度`,e:`辺CAが、BCの延長線上に重なるまで回る。一直線は180°で∠ACB=${t}°なので、$180°-${t}°=${180-t}°$`}};
+const solid=()=>{const n=ri(3,8),nm=['','','','三','四','五','六','七','八'][n]+'角',pr=Math.random()<.5,q=pk(['辺','面','頂点']);
+  const v=pr?{辺:3*n,面:n+2,頂点:2*n}:{辺:2*n,面:n+1,頂点:n+1};
+  return{t:`${nm}${pr?'柱':'錐'}の${q}の数を答えよ。`,a:`${v[q]}${q==='辺'?'本':q==='面'?'':'個'}`,e:pr?`${nm}柱：底面が2つ、側面が${n}つ。辺は底面に${n}本ずつと側面に${n}本で${3*n}本、面は${n+2}、頂点は${2*n}個。`:`${nm}錐：底面が1つ、側面が${n}つ。辺は底面に${n}本と側面に${n}本で${2*n}本、面は${n+1}、頂点は${n+1}個。`}};
+GEN['R3-5-(1)']=GEN['R4-5-(1)']=GEN['R5-5-(1)']=solid;
+const space=()=>loop(()=>{const Tp=['$ℓ$∥$m$、$m$∥$n$ ならば $ℓ$∥$n$','$ℓ$⊥P、$m$⊥P ならば $ℓ$∥$m$','P⊥$ℓ$、Q⊥$ℓ$ ならば P∥Q','P∥Q、$ℓ$⊥P ならば $ℓ$⊥Q'];
+  const Fp=[['$ℓ$⊥$m$、$ℓ$⊥$n$ ならば $m$∥$n$','$m$と$n$は交わったり、ねじれの位置になったりする'],['P∥$ℓ$、P∥$m$ ならば $ℓ$∥$m$','$ℓ$と$m$は交わったり、ねじれの位置になったりする'],['P⊥Q、P∥$ℓ$ ならば Q⊥$ℓ$','$ℓ$がQと平行になることがある'],['P∥$ℓ$、Q∥$ℓ$ ならば P∥Q','PとQが交わることがある'],['$ℓ$⊥$m$、$m$⊥P ならば $ℓ$∥P','$ℓ$がP上にあることがある'],['P∥Q、$ℓ$∥P ならば $ℓ$∥Q','$ℓ$がQ上にあることがある'],['$ℓ$⊥$m$、$m$⊥$n$ ならば $ℓ$⊥$n$','$ℓ$と$n$が平行になることがある']];
+  const nt=ri(1,3);const ch=shuf([...shuf(Tp).slice(0,nt).map(x=>[x,null]),...shuf(Fp).slice(0,5-nt)]);
+  return{t:`空間内の異なる3直線$ℓ$、$m$、$n$と、異なる2つの平面P、Qの位置関係について、いつも成り立つものをア～オの中からすべて選び、記号で答えよ。\n${ch.map((x,i)=>KN[i]+'　'+x[0]).join('\n')}`,a:`${kset(ch.map((x,i)=>x[1]===null?i:-1).filter(i=>i>=0))}（完全正答）`,e:`立方体の辺や面で確かめるとよい。${ch.map((x,i)=>x[1]?`${KN[i]}：${x[1]}`:'').filter(Boolean).join('。')}。`}});
+GEN['R3-5-(3)']=GEN['R4-5-(5)']=space;
+
+/* ===== 問題6 ===== */
+GEN['R1-6-']=()=>loop(()=>{const v1=10*ri(10,20),v2=10*ri(6,v1/10-1),d=50*ri(1,8);const x=d*(v1+v2)/(v1-v2);if(!Number.isInteger(x)||x>6000||x%10)return;const n=nm(),pl=pk(['駅','公園','神社','橋']);
+  return{t:`${n[0]}と${n[1]}は、学校と${pl}を往復するマラソン大会に参加した。2人は同時に学校をスタートし、${n[0]}は分速${v1}m、${n[1]}は分速${v2}mの速さで走ったところ、${n[1]}は${pl}から${d}m手前の地点で、折り返してきた${n[0]}とすれ違った。学校と${pl}の間の道のりを$x$mとして1次方程式をつくり、学校と${pl}の間の道のりを求めなさい。`,
+   a:`式（例）：$[x+${d}/${v1}]=[x-${d}/${v2}]$\n答：${x}m`,e:`すれ違うまでに走った時間は等しい。${n[0]}は$x+${d}$m、${n[1]}は$x-${d}$m走っている。$${v2}(x+${d})=${v1}(x-${d})$、$${v2}x+${v2*d}=${v1}x-${v1*d}$、$${v1-v2}x=${(v1+v2)*d}$、$x=${x}$。${(x+d)/v1}分後にすれ違い、問題にあっている。`}});
+GEN['R2-6-']=()=>loop(()=>{const n=ri(3,8),r=pk([1,2]),d=10*ri(1,8);const f=(10-r)/10;const den=2*n-f*(2*n+1),num=f*(n+1)*d-n*d;if(Math.abs(den)<1e-9)return;const x=Math.round(num/den);if(Math.abs(x-num/den)>1e-9||x<=0||x%10||x>600)return;
+  const it=pk([['鉛筆','本','ボールペン','本'],['消しゴム','個','ノート','冊'],['ノート','冊','ファイル','冊'],['お茶','本','ジュース','本']]);
+  return{t:`${it[2]}1${it[3]}の定価は${it[0]}1${it[1]}の定価より${d}円高い。${it[0]}と${it[2]}を${n}つずつ買う予定だったが、全商品が${r}割引きだったため、予定していた代金でちょうど${it[2]}を1${it[3]}多く買うことができた。${it[0]}1${it[1]}の定価を$x$円として1次方程式をつくり、${it[0]}1${it[1]}の定価を求めなさい。`,
+   a:`式（例）：$${n}x+${n}(x+${d})=$｛$${n}x+${n+1}(x+${d})$｝$×${f}$\n答：${x}円`,e:`予定の代金 $${2*n}x+${n*d}$ と、割引き後の代金 $(${2*n+1}x+${(n+1)*d})×${f}$ が等しい。両辺を10倍して解くと $x=${x}$。予定${2*n*x+n*d}円、割引き後も同じ金額で、問題にあっている。`}});
+GEN['R3-6-']=()=>loop(()=>{const p=50*ri(4,10),q=p+50*ri(1,3),k=ri(1,4),s=50*ri(0,4);if(s>=q)return;const x=(q*k+s)/(q-p);if(!Number.isInteger(x)||x<8||x>45)return;const c=pk(['ソフトテニス部','吹奏楽部','美術部','卓球部']),w=pk(['テニスコートの利用料金','バスの料金','材料費','体育館の利用料金']);
+  return{t:`${c}で、${w}を部員全員から1人${p}円ずつ集めると、ちょうど支払える予定だった。ところが当日${k}人が欠席したため、参加した部員から1人${q}円ずつ集めて支払ったところ、${s?s+'円余った':'ちょうど支払えた'}。部員全員の人数を$x$人として1次方程式をつくり、部員全員の人数を求めなさい。`,
+   a:`式（例）：$${p}x=${q}(x-${k})${s?'-'+s:''}$\n答：${x}人`,e:`料金は$${p}x$円。集めたお金は$${q}(x-${k})$円で、そこから${s}円余った。$${p}x=${q}x-${q*k}${s?'-'+s:''}$、$${p-q}x=${-q*k-s}$、$x=${x}$。料金${p*x}円、集めたお金${q*(x-k)}円で問題にあっている。`}});
+GEN['R4-6-']=()=>loop(()=>{const x=100*ri(10,40),D=100*ri(1,5),r=10*ri(2,5),n=ri(3,5);const E=x*(100-r)*n/100-(2*x-D);if(!Number.isInteger(E)||!E||Math.abs(E)>3000||E%10)return;const it=pk([['Tシャツ','枚','服屋'],['ノート','冊','文房具店'],['タオル','枚','雑貨店']]);
+  return{t:`ある${it[2]}がセール中で、${it[0]}を2${it[1]}買うと定価の合計金額から${D}円引き、3${it[1]}以上買うと定価の合計金額から${r}％引きになる。同じ定価の${it[0]}を${n}${it[1]}購入したところ、2${it[1]}購入するよりも${Math.abs(E)}円${E<0?'安く':'高く'}なった。${it[0]}1${it[1]}の定価を$x$円として1次方程式をつくり、定価を求めなさい。`,
+   a:`式（例）：$x×(1-${r/100})×${n}=2x-${D}${E<0?'-':'+'}${Math.abs(E)}$\n答：${x}円`,e:`${n}${it[1]}の代金は$${(100-r)*n/100}x$円、2${it[1]}の代金は$2x-${D}$円。$${(100-r)*n/100}x=2x${T(-D+E,'')}$ を解いて $x=${x}$。問題にあっている。`}});
+GEN['R5-6-']=()=>loop(()=>{const a=ri(3,5),b=a+1,u=ri(1,a-1),m=ri(1,3),c=ri(1,b-1),z=ri(1,2);const x=b*m+b*z-c*m+u;if(x<=m+z+1||x>15)return;const P=a*x+u;const it=pk([['調理台','台','班'],['机','台','席'],['テント','張','グループ']]);
+  return{t:`クラスの生徒が${it[0]}を使う。${it[0]}1${it[1]}につき${a}人ずつにすると${u}人が${it[0]}を使えなくなり、${b}人ずつにすると、${c}人で使う${it[0]}が${m}${it[1]}、誰も使わない${it[0]}が${z}${it[1]}できる。${it[0]}の数を$x$${it[1]}として方程式をつくり、生徒の人数を求めなさい。`,
+   a:`式（例）：$${a}x+${u}=${b}(x-${m+z})+${c}×${m}$\n答：${P}人`,e:`${b}人で使う${it[0]}は$x-${m+z}$${it[1]}。$${a}x+${u}=${b}x-${b*(m+z)}+${c*m}$、$${C(a-b,1,'x')}=${-b*(m+z)+c*m-u}$、$x=${x}$。生徒は$${a}×${x}+${u}=${P}$人で問題にあっている。`}});
+})();
+if(typeof module!=='undefined')module.exports=GEN;
+
 </script>
 <script>
 /* ---------- items ---------- */
@@ -761,7 +1000,7 @@ const ITEMS=[];
 Q.forEach(o=>{
   const base=`${o.y}-${o.q}-${o.n}`;
   ITEMS.push({id:base+'-p',kind:'p',y:o.y,q:o.q,n:o.n,t:o.t,a:o.a,e:o.e,f:o.f,af:o.af,lead:LEAD[o.y+'-'+o.q]});
-  if(o.s)ITEMS.push({id:base+'-s',kind:'s',y:o.y,q:o.q,n:o.n,t:o.s.t,a:o.s.a,e:o.s.e,f:o.s.f,g:o.s.g,lead:SLEAD[o.y+'-'+o.q]});
+  if(o.s)ITEMS.push({id:base+'-s',kind:'s',y:o.y,q:o.q,n:o.n,t:o.s.t,a:o.s.a,e:o.s.e,f:o.s.f,g:o.s.g,lead:SLEAD[o.y+'-'+o.q],gen:(typeof GEN!=='undefined')&&GEN[o.y+'-'+o.q+'-'+o.n]});
 });
 const YO=['R1','R2','R3','R4','R5'];
 ITEMS.forEach((it,i)=>it.ord=i);
@@ -791,7 +1030,7 @@ function home(){
   const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${ST[k]===v?'on':''}">${l}</button>`).join('')}</div>`;
   app.innerHTML=`
   <div class="card"><h2>問題の種類</h2>${seg('kind',[['p','過去問'],['s','類題'],['b','両方']])}
-   <p class="mini" style="margin:8px 2px 0">${ST.kind==='p'?'実際に出題された問題をそのまま解きます。':ST.kind==='s'?'数値や条件を変えた新しい類題を解きます。':'過去問 → その類題 の順に続けて解きます。'}</p></div>
+   <p class="mini" style="margin:8px 2px 0">${ST.kind==='p'?'実際に出題された問題をそのまま解きます。':ST.kind==='s'?'数値や条件を変えた類題を解きます。多くの問題は、開くたびに数字が変わります。':'過去問 → その類題 の順に続けて解きます。'}</p></div>
   <div class="card"><div class="row"><h2>年度</h2><button class="linkbtn" data-all="years">すべて選択</button></div>
    <p class="mini" style="margin:-4px 2px 8px">タップした年度だけを選びます（続けてタップで追加）</p><div class="chips">${YO.map(y=>`<button class="chip ${ST.years.has(y)?'on':''}" data-y="${y}">${YN[y]}</button>`).join('')}</div></div>
   <div class="card"><div class="row"><h2>大問</h2><button class="linkbtn" data-all="qs">すべて選択</button></div>
@@ -822,16 +1061,20 @@ function statsHTML(){
 
 /* ---------- quiz ---------- */
 let RUN=null;
-function start(list){RUN={list,i:0,res:[]};show()}
+function start(list){RUN={list,i:0,res:[],inst:{}};show()}
+function mkInst(it0){if(!it0.gen)return it0;let g;try{g=it0.gen()}catch(e){return it0}return Object.assign({},it0,{f:undefined,g:undefined},g,{lead:g.lead||it0.lead})}
+function clearState(id){delete AUTO[id];delete INP[id];delete INK[id];delete AIRES[id];delete SHEETH[id]}
 function show(keep){
-  const it=RUN.list[RUN.i];const sy=window.scrollY;
+  const it0=RUN.list[RUN.i];const sy=window.scrollY;
+  if(it0.gen&&!RUN.inst[RUN.i]){RUN.inst[RUN.i]=mkInst(it0);clearState(it0.id)}
+  const it=it0.gen?RUN.inst[RUN.i]:it0;
   const wasOpen=keep&&document.getElementById('ans')&&document.getElementById('ans').classList.contains('show');
   const r=REC[it.id];
   const figs=(it.g?it.g():'')+figHTML(it.f);
   const SP=GR.spec(it);
   app.innerHTML=`<div class="qbar"><div class="row mini" style="margin-bottom:4px"><button class="linkbtn" id="quit">← 設定にもどる</button><span style="display:flex;gap:12px;align-items:center"><button class="skip" id="skip">とばす →</button><button class="wbtn ${PREF.on?'on':''}" id="wTog">✏️ 書き込み ${PREF.on?'ON':'OFF'}</button>${RUN.i+1} / ${RUN.list.length}</span></div><div class="prog"><i style="width:${(RUN.i)/RUN.list.length*100}%"></i></div>${PREF.on?toolsHTML():''}</div>
   <div class="card">
-   <div class="qmeta"><span class="tag ${it.kind==='s'?'sim':''}">${it.kind==='s'?'類題':'過去問'}</span><span class="qtitle">${YN[it.y]} 問題${it.q} ${it.n}</span><span class="tag gray">${QN[it.q]}</span>
+   <div class="qmeta"><span class="tag ${it.kind==='s'?'sim':''}">${it.kind==='s'?'類題':'過去問'}</span><span class="qtitle">${YN[it.y]} 問題${it.q} ${it.n}</span>${it.gen?'<button class="regen" id="regen">🔁 別の数字で</button>':''}<span class="tag gray">${QN[it.q]}</span>
    ${r?`<span class="mark ${r.l?'ok':'ng'}">前回${r.l?'○':'×'}</span>`:''}</div>
    <div class="paper ${PREF.on?'wr':''}" id="paper">
    ${it.lead?`<div class="lead">${M(it.lead.t)}${it.lead.f?'<div class="figs">'+figHTML(it.lead.f)+'</div>':''}${it.lead.g?'<div class="figs">'+it.lead.g()+'</div>':''}</div>`:''}
@@ -846,7 +1089,7 @@ function show(keep){
     <div class="keys nums">${NUMK.map(k=>`<button data-k="${k}" class="${k==='BS'?'bs':''}">${k==='BS'?'⌫':k}</button>`).join('')}</div>
     <div class="keys">${KEYS.map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
     <label class="kbopt"><input type="checkbox" id="noKb" ${PREF.noKb?'checked':''}> iPadのキーボードを出さない（ボタンとペンだけで入力）</label>
-    <div class="nt">分数は 3/4 のように書きます。例：-5a-2、y=-48/x、B(1,2)、ア、オ</div></div>
+    <div class="nt">分数は 3/4、5乗などは ^ を使って 2^5 のように書きます。例：-5a-2、y=-48/x、B(1,2)、ア、オ</div></div>
     <div class="res" id="res"></div>`:`<div class="selfnote">この問題は答えを見て、自分で○×をつけます。</div>`}
    <div class="aibox" id="aibox"></div>
    <div class="ans" id="ans"><div class="lbl">正答</div><div class="a">${M(it.a)}</div>${it.af?`<div class="figs">${figHTML([it.af])}</div>`:''}<div class="ex"><div class="lbl">解説</div><ol>${String(it.e).split('。').map(x=>x.trim()).filter(Boolean).map(x=>`<li>${M(x)}${/[）)]$/.test(x)?'':'。'}</li>`).join('')}</ol></div></div>
@@ -854,6 +1097,7 @@ function show(keep){
   </div>`;
   actIn=document.getElementById('actIn');
   document.getElementById('quit').onclick=home;
+  if(it.gen)document.getElementById('regen').onclick=()=>{RUN.inst[RUN.i]=mkInst(it0);clearState(it0.id);show()};
   document.getElementById('skip').onclick=()=>{if(RUN.i<RUN.list.length-1){RUN.i++;show()}else finish()};
   document.getElementById('wTog').onclick=()=>{PREF.on=!PREF.on;savePref();show(true)};
   document.getElementById('more').onclick=()=>{const sh=document.getElementById('sheet');SHEETH[it.id]=(SHEETH[it.id]||340)+300;sh.style.height=SHEETH[it.id]+'px'};
@@ -967,7 +1211,7 @@ function setupInk(id){
 /* ---------- auto grading ---------- */
 const INP={},AUTO={};
 const NUMK=['1','2','3','4','5','6','7','8','9','0','.','BS'];
-const KEYS=['x','y','a','b','-','+','×','÷','/','(',')','²','=','<','>','≦','≧','π',','];
+const KEYS=['x','y','a','b','-','+','×','÷','/','(',')','²','³','⁴','^','=','<','>','≦','≧','π',','];
 function showRes(it){const r=document.getElementById('res');if(!r)return;const v=AUTO[it.id];r.className='res show '+(v?'ok':'ng');r.textContent=v?'○ 正解！':'× ざんねん';const sm=document.createElement('small');sm.textContent='あなたの答え：'+(INP[it.id]||'');r.append(sm)}
 function doGrade(it){
   const inp=document.getElementById('inp');const v=(inp&&inp.value||'').trim();
